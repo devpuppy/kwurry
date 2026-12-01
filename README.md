@@ -41,6 +41,23 @@ mult_100 = mult.kwurry.(multiplicand: 100)
 mult_100.(multiplier: 5)
 ```
 
+### Previously bound keywords
+
+Partial application specializes the callable: the first supplied value for a
+keyword is retained. Subsequent attempts to bind the same keyword are silently
+ignored, including keywords accepted through `**options`.
+
+```ruby
+mult_100.(multiplier: 5, multiplicand: 200) # => 500
+```
+
+New, undeclared keywords still raise `ArgumentError` unless the original
+callable accepts arbitrary keywords through a keyword rest parameter.
+Optional keywords are only bound when explicitly supplied; otherwise their
+defaults apply when the callable executes.
+
+This changes the previous last-binding-wins behavior.
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
