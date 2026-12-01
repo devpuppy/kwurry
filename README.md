@@ -36,10 +36,32 @@ end
 Now let's curry a kwargs lambda with `kwurry`:
 
 ```ruby
-mult = ->(multiplier:, multiplicand:) { multiplier * multiplicand }
-mult_100 = mult.kwurry.(multiplicand: 100)
-mult_100.(multiplier: 5)
+subtract = ->(from:, amount:) { from - amount }
+
+subtract_ten = subtract.kwurry.(amount: 10)
+subtract_ten.(from: 50) # => 40
+
+subtract_from_100 = subtract.kwurry.(from: 100)
+subtract_from_100.(amount: 25) # => 75
 ```
+
+### Previously bound keywords
+
+Partial application specializes the callable: the first supplied value for a
+keyword is retained. Subsequent attempts to bind the same keyword are silently
+ignored, including keywords accepted through `**options`.
+
+```ruby
+subtract_ten.(from: 50, amount: 20) # => 40
+subtract_from_100.(amount: 25, from: 200) # => 75
+```
+
+New, undeclared keywords still raise `ArgumentError` unless the original
+callable accepts arbitrary keywords through a keyword rest parameter.
+Optional keywords are only bound when explicitly supplied; otherwise their
+defaults apply when the callable executes.
+
+This changes the previous last-binding-wins behavior.
 
 ## Development
 

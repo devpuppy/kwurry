@@ -39,7 +39,8 @@ module Kwurry
     factory = ->(*applied_args, **applied_kwargs) {
       ->(*args, **kw) {
         all_args = applied_args + args
-        kwargs = applied_kwargs.merge(kw)
+        # Partial application specializes the callable: the first binding wins.
+        kwargs = kw.merge(applied_kwargs)
         return self.(*all_args, **kwargs) if apply.(all_args, kwargs.keys)
         factory.(*all_args, **kwargs)
       }

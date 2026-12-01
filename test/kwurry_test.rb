@@ -72,9 +72,32 @@ class KwurryTest < Minitest::Test
     assert_equal [1, 3], fn.kwurry.(b: 3).(a: 1)
   end
 
-  def test_later_application_overrides_an_earlier_keyword
+  def test_later_application_cannot_override_an_earlier_keyword
     fn = ->(a:, b:) { [a, b] }
-    assert_equal [9, 2], fn.kwurry.(a: 1).(a: 9).(b: 2)
+    assert_equal [1, 2], fn.kwurry.(a: 1).(a: 9).(b: 2)
+    assert_equal [1, 2], fn.kwurry.(a: 1).(a: 9, b: 2)
+  end
+
+  def test_previously_bound_optional_keyword_is_preserved
+    fn = ->(a:, b: 10) { [a, b] }
+    assert_equal [1, 3], fn.kwurry.(b: 3).(a: 1, b: 9)
+  end
+
+  def test_previously_bound_keyword_rest_value_is_preserved
+    fn = ->(a:, **extras) { [a, extras] }
+    assert_equal [1, {extra: 2, other: 4}],
+      fn.kwurry.(extra: 2).(a: 1, extra: 9, other: 4)
+  end
+
+  def test_rebinding_does_not_hide_unknown_keywords
+    fn = ->(a:, b:) { [a, b] }
+    assert_raises(ArgumentError) { fn.kwurry.(a: 1).(a: 9, b: 2, extra: 3) }
+  end
+
+  def test_false_and_nil_bindings_are_preserved
+    fn = ->(a:, b:, c:) { [a, b, c] }
+    assert_equal [false, nil, 3],
+      fn.kwurry.(a: false, b: nil).(a: true, b: 2, c: 3)
   end
 
   def test_unknown_keyword_is_rejected_without_keyword_rest
