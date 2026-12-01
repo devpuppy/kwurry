@@ -36,9 +36,13 @@ end
 Now let's curry a kwargs lambda with `kwurry`:
 
 ```ruby
-mult = ->(multiplier:, multiplicand:) { multiplier * multiplicand }
-mult_100 = mult.kwurry.(multiplicand: 100)
-mult_100.(multiplier: 5)
+subtract = ->(from:, amount:) { from - amount }
+
+subtract_ten = subtract.kwurry.(amount: 10)
+subtract_ten.(from: 50) # => 40
+
+subtract_from_100 = subtract.kwurry.(from: 100)
+subtract_from_100.(amount: 25) # => 75
 ```
 
 ### Previously bound keywords
@@ -48,7 +52,8 @@ keyword is retained. Subsequent attempts to bind the same keyword are silently
 ignored, including keywords accepted through `**options`.
 
 ```ruby
-mult_100.(multiplier: 5, multiplicand: 200) # => 500
+subtract_ten.(from: 50, amount: 20) # => 40
+subtract_from_100.(amount: 25, from: 200) # => 75
 ```
 
 New, undeclared keywords still raise `ArgumentError` unless the original
