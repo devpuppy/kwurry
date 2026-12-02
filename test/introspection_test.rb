@@ -161,6 +161,26 @@ class IntrospectionTest < Minitest::Test
     assert_equal [10, 20], specialized.call(20)
   end
 
+  def test_optional_only_plain_proc_retains_unambiguous_remaining_names
+    subtract = proc { |from = 100, amount = 10| from - amount }
+    expected = proc { |amount = 10| 50 - amount }
+    specialized = subtract.partial(50)
+    assert_equal expected.parameters, specialized.parameters
+    assert_equal expected.arity, specialized.arity
+    assert_equal expected.call, specialized.call
+    assert_equal expected.call(20), specialized.call(20)
+  end
+
+  def test_parameter_views_preserve_optional_before_required_ambiguity
+    callable = ->(optional = 1, last) { [optional, last] }
+    assert_parameter_views_preserve_ambiguity(callable, 10)
+  end
+
+  def test_parameter_views_preserve_rest_before_required_ambiguity
+    callable = ->(first, *middle, last) { [first, middle, last] }
+    assert_parameter_views_preserve_ambiguity(callable, 1, 2)
+  end
+
   def test_keyword_rest_and_no_keywords_signatures_preserve_native_kinds
     callable = ->(from:, **options) { from - options.fetch(:amount) }
     specialized = callable.partial(amount: 10)
@@ -183,6 +203,23 @@ class IntrospectionTest < Minitest::Test
       assert_equal error.message, actual.message
     else
       assert_equal expected, specialized.parameters(lambda: true)
+    end
+  end
+
+  private
+
+  def assert_parameter_views_preserve_ambiguity(callable, *bindings)
+    specialized = callable.partial(*bindings)
+    assert_equal [[:rest]], specialized.parameters
+    begin
+      callable.parameters(lambda: false)
+    rescue ArgumentError => native_error
+      actual = assert_raises(ArgumentError) { specialized.parameters(lambda: false) }
+      assert_equal native_error.message, actual.message
+    else
+      [true, false].each do |view|
+        assert_equal [[:rest]], specialized.parameters(lambda: view)
+      end
     end
   end
 end
