@@ -199,6 +199,9 @@ Introspection has deliberate boundaries:
   Kwurry cannot reconstruct information Ruby does not provide. Parameter options
   such as `lambda: true` are forwarded to the original's Proc view on runtimes
   that support them; Ruby 3.1 rejects them just as its native API does.
+  Native APIs can also change between releases: Ruby 4.1 adds `String#tr(pairs)`,
+  so that Method now reports variable arity. Kwurry follows the runtime metadata
+  rather than assuming the older fixed-arity API.
 - These are singleton metadata methods on native Procs, not generated executable
   signatures. `method(:call).parameters`, `source_location`, `binding`, and native
   `.curry` still see the wrapper's Ruby implementation. Use `.kwurry` for further

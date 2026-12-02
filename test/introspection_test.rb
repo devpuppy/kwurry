@@ -110,15 +110,30 @@ class IntrospectionTest < Minitest::Test
   end
 
   def test_fixed_arity_c_method_uses_native_arity_without_inventing_names
-    callable = 'abc'.method(:tr)
-    replace_a = callable.partial('a')
-    assert_equal 1, replace_a.arity
-    assert_equal 'zbc', replace_a.call('z')
-    assert_raises(ArgumentError) { replace_a.kwurry(2) }
-    ready = replace_a.partial('z')
+    callable = 100.method(:between?)
+    at_least_50 = callable.partial(50)
+    assert_equal 1, at_least_50.arity
+    assert_equal true, at_least_50.call(150)
+    assert_raises(ArgumentError) { at_least_50.kwurry(2) }
+    ready = at_least_50.partial(150)
     assert_equal [], ready.parameters
     assert_equal 0, ready.arity
-    assert_equal 'zbc', ready.kwurry.call
+    assert_equal true, ready.kwurry.call
+  end
+
+  def test_c_method_metadata_respects_native_api_changes_in_ruby_41
+    callable = 'abc'.method(:tr)
+    if callable.arity < 0
+      # Ruby 4.1 adds tr(pairs), changing native metadata to [:rest], arity -1.
+      translate_pairs = callable.partial({'a' => 'z'})
+      assert_equal [[:rest]], translate_pairs.parameters
+      assert_equal(-1, translate_pairs.arity)
+      assert_equal 'zbc', translate_pairs.call
+      assert_equal 'zbc', translate_pairs.kwurry.call
+    else
+      assert_equal 1, callable.partial('a').arity
+      assert_equal [], callable.partial('a', 'z').parameters
+    end
   end
 
   def test_rest_post_required_arguments_keep_native_execution_and_honest_metadata
