@@ -6,6 +6,9 @@ Notable changes to Kwurry are documented here.
 
 ### Added
 
+- Remaining `.parameters` and Ruby-style `.arity` for partial and curried Procs (#9), retaining named keyword/positional/rest/block metadata where Ruby can express it.
+- Ruby 4.1.0-preview1 in CI alongside the Ruby 3.1–4.0 stable-version matrix.
+
 - Independent `.partial(*args, **kwargs)` for Procs and Methods (#8). Binding always returns a callable; normal calls execute with native Ruby argument behavior.
 - Composable partial/curried branches sharing original callable and first-wins bindings, including final invocation, rest arguments and block forwarding.
 
@@ -23,6 +26,8 @@ Notable changes to Kwurry are documented here.
 - Load the core from the global extension entry points and support Method refinements in isolation.
 
 ### Documentation
+
+- Explain positional-tail ambiguity, opaque C Method signatures, wrapper/VM reflection limits, accepted duplicate bound keywords, and target signature versus configured currying readiness.
 
 - Use subtraction examples to demonstrate order-independent keyword partial application and permanent specialization.
 

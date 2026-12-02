@@ -147,9 +147,71 @@ or uses the new configuration. It does not retain an earlier deferred flag or
 optional-argument promotion. Branches never mutate another branch's bindings;
 values themselves remain ordinary Ruby references, as in a captured closure.
 
+### Inspecting the remaining callable
+
+Returned Procs expose the remaining target signature through `.parameters` and
+`.arity`, without executing the body or evaluating defaults:
+
+```ruby
+subtract = ->(from:, amount:) { from - amount }
+subtract_ten = subtract.partial(amount: 10)
+subtract_ten.parameters # => [[:keyreq, :from]]
+subtract_ten.arity      # => 1
+
+subtract_ten_from_50 = subtract_ten.partial(from: 50)
+subtract_ten_from_50.parameters # => []
+subtract_ten_from_50.arity      # => 0
+subtract_ten_from_50.call       # => 40
+
+subtract_from_100 = subtract.kwurry.(from: 100)
+subtract_from_100.parameters # => [[:keyreq, :amount]]
+subtract_from_100.(amount: 25) # => 75
+```
+
+Binding removes known positional slots and declared keyword names, preserving
+remaining names, kinds and order, optional arguments, keyword-rest, positional
+rest and blocks. Required keywords count as **one** group in Ruby arity. Lambda
+optional/variable signatures use Ruby's negative `-(minimum + 1)` convention;
+ordinary Proc arity retains its native treatment of defaults. A specialized
+Ruby-defined Method returns a Proc with its remaining named signature. Native
+fixed-arity C Methods use their arity even when their parameter names are opaque.
+
+Introspection has deliberate boundaries:
+
+- Metadata describes the **original target's remaining signature**, not the
+  accumulation wrapper's readiness or the configured threshold. Promoting an
+  optional argument does not change its declaration to required. Deferred mode
+  still needs an empty execution call even when this metadata shows required
+  parameters, and an optional original argument can be required by configuration.
+- Bound keyword names disappear from `.parameters`, but duplicate bindings are
+  still accepted and ignored under first-binding-wins. `**options` stays visible
+  even after individual keys are bound.
+- Prefix binding can move between formal slots when optional or rest arguments
+  precede trailing required arguments. For example, `->(optional = 1, last) {...}`
+  partially bound to `10` receives `[1, 10]` on an empty call and `[10, 20]` when
+  later called with `20`. Such ambiguous positional tails are reported as
+  `[[:rest]]`, with keyword/block metadata retained; exact names/default positions
+  cannot be expressed by one fixed Ruby signature. On ordinary Procs, native
+  parameter metadata also hides default positions, so affected tails are reported
+  conservatively. `.arity` still reports the remaining native minimum/variability;
+  original strict limits are enforced on invocation, even when `:rest` is shown.
+- Native C Methods may not expose names or full optional-argument information.
+  Kwurry cannot reconstruct information Ruby does not provide. Parameter options
+  such as `lambda: true` are forwarded to the original's Proc view on runtimes
+  that support them; Ruby 3.1 rejects them just as its native API does.
+- These are singleton metadata methods on native Procs, not generated executable
+  signatures. `method(:call).parameters`, `source_location`, `binding`, and native
+  `.curry` still see the wrapper's Ruby implementation. Use `.kwurry` for further
+  currying of specializations; it reads captured original metadata, not a generic
+  wrapper signature. No native `.curry` method is replaced.
+- `.partial.lambda?` matches the original Proc or Method's Proc view. `.kwurry`
+  results remain lambdas, including when their target is an ordinary Proc, as in
+  earlier Kwurry versions. Their reported target parameter kinds therefore need
+  not describe the wrapper's accumulation mechanics.
+
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. CI runs the full suite on Ruby 3.1, 3.2, 3.3, 3.4 and 4.0, plus the pinned [Ruby 4.1.0-preview1](https://www.ruby-lang.org/en/news/2026/10/12/ruby-4-1-0-preview1-released/) compatibility target (4.1 is not yet stable). You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
 To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and tags, and push the `.gem` file to [rubygems.org](https://rubygems.org).
 
