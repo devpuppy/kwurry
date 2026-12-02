@@ -107,6 +107,46 @@ replaces them. Names must be declared unless the callable accepts `**options`.
 Repeated names are harmless, and explicit `nil`/`false` values count as bindings.
 An omitted or `nil` keyword list is automatic; `[]` is deliberately different.
 
+### Explicit partial application
+
+`.partial(*args, **kwargs)` always returns a native Proc. Binding never invokes the
+original, even when every argument is supplied. A normal call executes; missing
+arguments follow the original callable's Ruby semantics instead of currying.
+Use `.partial` again to bind more arguments.
+
+```ruby
+subtract = ->(from:, amount:) { from - amount }
+
+subtract_ten = subtract.partial(amount: 10)
+subtract_ten.call(from: 50) # => 40
+subtract_ten_from_50 = subtract_ten.partial(from: 50)
+subtract_ten_from_50.call # => 40
+
+subtract_from_100 = subtract.partial(from: 100)
+subtract_from_100.call(amount: 25) # => 75
+subtract_ten.call(from: 50, amount: 20) # => 40: first binding wins
+
+subtract_ten.kwurry.(from: 100) # => 90
+subtract_ten.kwurry(nil, []).(from: 100).call # => 90
+```
+
+Positionals append in order; keyword bindings can arrive independently. Defaults
+are evaluated by the original only at invocation. Lambdas and Methods retain
+strict calls; ordinary Procs retain leniency and native array destructuring.
+The final call forwards its block and preserves Ruby's keyword/positional-hash
+rules. Explicit `.partial` bindings validate declared keywords (or accept arbitrary
+ones with `**options`) and reject too many positionals for strict callables.
+Later calls still accept already-bound keywords but silently keep the first value.
+New invalid keywords are never hidden by duplicates.
+
+Partial and curried results own their `.partial`/`.kwurry` operations, so chains
+work even when only refinements or the Method extension are installed. Switching
+mode keeps bindings but chooses a new invocation policy: `.partial` selects normal
+Ruby execution; `.kwurry` infers readiness from the original remaining arguments,
+or uses the new configuration. It does not retain an earlier deferred flag or
+optional-argument promotion. Branches never mutate another branch's bindings;
+values themselves remain ordinary Ruby references, as in a captured closure.
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.

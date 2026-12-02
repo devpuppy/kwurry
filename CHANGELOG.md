@@ -6,6 +6,9 @@ Notable changes to Kwurry are documented here.
 
 ### Added
 
+- Independent `.partial(*args, **kwargs)` for Procs and Methods (#8). Binding always returns a callable; normal calls execute with native Ruby argument behavior.
+- Composable partial/curried branches sharing original callable and first-wins bindings, including final invocation, rest arguments and block forwarding.
+
 - Configurable positional thresholds and additional required keywords through `kwurry(arity = nil, keywords = nil)` (#7).
 - Explicit deferred invocation with `kwurry(nil, [])`: nonempty calls bind arguments; an empty call executes after validation.
 
@@ -24,6 +27,8 @@ Notable changes to Kwurry are documented here.
 - Use subtraction examples to demonstrate order-independent keyword partial application and permanent specialization.
 
 ### Tests
+
+- Exercise explicit partials, normal invocation errors/leniency, defaults, rest/keyword arguments, branching, composition and all installation modes independently.
 
 - Cover configuration, deferred execution, branching, validation and isolated installation modes on Ruby 3.1–4.0.
 - Add regression coverage for repeated bindings, optional and keyword-rest arguments, `false` and `nil` values, and unknown-keyword validation.
