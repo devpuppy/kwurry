@@ -21,7 +21,9 @@ module Kwurry
     rest = positional.any? { |type, _| type == :rest }
     minimum = callable.arity < 0 ? -callable.arity - 1 : callable.arity
     minimum -= 1 unless required_keys.empty? # Ruby counts required keywords as one group.
-    maximum = rest ? nil : positional.length
+    # Some C Methods expose only :rest metadata despite having fixed arity.
+    rest = false if strict && callable.arity >= 0
+    maximum = strict && callable.arity >= 0 ? minimum : (rest ? nil : positional.length)
 
     validate = ->(args, kwargs, curry, bound_count = 0) {
       # A lenient Proc may already have ignored surplus bindings via .partial.
@@ -49,9 +51,50 @@ module Kwurry
       [args.length + arity, (required_keys + (keywords || [])).uniq.freeze, keywords == []].freeze
     }
 
+    remaining_parameters = ->(args, kwargs, declared = parameters) {
+      # With post-required or lenient Proc defaults, a prefix's assignment to
+      # formal names can change when more arguments arrive. Do not invent names
+      # or a fixed signature for that variable positional tail.
+      positions = declared.select { |type, _| [:req, :opt, :rest].include?(type) }
+      leading = positions.take_while { |type, _| type == :req }.length
+      post_required = positions.drop(leading).any? { |type, _| type == :req }
+      proc_defaults = !strict && minimum < positions.count { |type, _| type != :rest }
+      before_rest = positions.take_while { |type, _| type != :rest }.length
+      proc_post = !strict && rest && positions.length > before_rest + 1 && args.length > before_rest
+      ambiguous = !args.empty? && (maximum.nil? || args.length < maximum) &&
+        ((post_required && args.length > leading) || proc_defaults || proc_post)
+      consumed = args.length
+      remaining = declared.each_with_object([]) do |parameter, result|
+        type, name = parameter
+        if [:req, :opt].include?(type)
+          if consumed > 0
+            consumed -= 1
+          else
+            result << parameter
+          end
+        elsif [:keyreq, :key].include?(type)
+          result << parameter unless kwargs.key?(name)
+        else
+          result << parameter unless type == :rest && !rest && args.length >= maximum
+        end
+      end
+      if ambiguous
+        remaining = [[:rest]] + remaining.reject { |type, _| [:req, :opt, :rest].include?(type) }
+      end
+      remaining
+    }
+
     factory = ->(applied_args, applied_kwargs, mode, policy = nil) {
       applied_args = applied_args.freeze
       applied_kwargs = applied_kwargs.freeze
+      signature = remaining_parameters.(applied_args, applied_kwargs)
+      required = [minimum - applied_args.length, 0].max
+      keys_required = signature.any? { |type, _| type == :keyreq }
+      required += 1 if keys_required
+      variable = rest || (strict && ((maximum && maximum - applied_args.length > [minimum - applied_args.length, 0].max) ||
+        (!keys_required && signature.any? { |type, _| [:key, :keyrest].include?(type) })))
+      remaining_arity = variable ? -required - 1 : required
+
       invoke = ->(args, kwargs, block) {
         all_args = applied_args + args
         all_kwargs = kwargs.merge(applied_kwargs) # First binding wins, including nil/false.
@@ -78,6 +121,11 @@ module Kwurry
       else
         proc { |*args, **kwargs, &block| invoke.(args, kwargs, block) }
       end
+      wrapper.define_singleton_method(:parameters) do |**options|
+        declared = options.empty? ? parameters : callable.to_proc.parameters(**options)
+        remaining_parameters.(applied_args, applied_kwargs, declared).map(&:dup)
+      end
+      wrapper.define_singleton_method(:arity) { remaining_arity }
       wrapper.define_singleton_method(:partial) do |*args, **kwargs|
         all_args, all_kwargs = applied_args + args, kwargs.merge(applied_kwargs)
         validate.(all_args, all_kwargs, false)
