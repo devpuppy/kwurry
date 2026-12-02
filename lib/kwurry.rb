@@ -49,7 +49,6 @@ module Kwurry
       [args.length + arity, (required_keys + (keywords || [])).uniq.freeze, keywords == []].freeze
     }
 
-    factory = nil
     factory = ->(applied_args, applied_kwargs, mode, policy = nil) {
       applied_args = applied_args.freeze
       applied_kwargs = applied_kwargs.freeze
