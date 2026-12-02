@@ -55,22 +55,22 @@ module Kwurry
       invoke = ->(args, kwargs, block) {
         all_args = applied_args + args
         all_kwargs = kwargs.merge(applied_kwargs) # First binding wins, including nil/false.
-        if mode == :partial
-          # The original owns invocation semantics: strict lambdas/Methods,
-          # lenient Procs, array destructuring, keyword/hash conversion and blocks.
-          callable.call(*all_args, **all_kwargs, &block)
-        else
+        if mode == :kwurry
           validate.(all_args, all_kwargs, true, applied_args.length)
           threshold, keys, deferred = policy
           ready = all_args.length >= threshold && (keys - all_kwargs.keys).empty?
           if deferred && args.empty? && kwargs.empty?
             raise ArgumentError, "configured arguments are not yet bound" unless ready
-            callable.call(*all_args, **all_kwargs, &block)
-          elsif !deferred && ready
-            callable.call(*all_args, **all_kwargs, &block)
-          else
-            factory.(all_args, all_kwargs, mode, policy)
+          elsif deferred || !ready
+            next factory.(all_args, all_kwargs, mode, policy)
           end
+        end
+        # An empty keyword splat changes native Proc array destructuring.
+        # Let the original handle positional-only calls without that splat.
+        if all_kwargs.empty?
+          callable.call(*all_args, &block)
+        else
+          callable.call(*all_args, **all_kwargs, &block)
         end
       }
       wrapper = if strict || mode == :kwurry

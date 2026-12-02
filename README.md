@@ -139,6 +139,10 @@ ones with `**options`) and reject too many positionals for strict callables.
 Later calls still accept already-bound keywords but silently keep the first value.
 New invalid keywords are never hidden by duplicates.
 
+Empty keyword hashes are treated as omitted keywords, including an explicit
+`**{}`. Ruby distinguishes these call forms for some ordinary Procs; partial
+and curried calls normalize both to positional-only invocation.
+
 Partial and curried results own their `.partial`/`.kwurry` operations, so chains
 work even when only refinements or the Method extension are installed. Switching
 mode keeps bindings but chooses a new invocation policy: `.partial` selects normal

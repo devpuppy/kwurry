@@ -54,6 +54,111 @@ class PartialTest < Minitest::Test
     assert ->(a) { a }.partial.lambda?
   end
 
+  def test_partial_without_bindings_preserves_rest_and_trailing_destructuring
+    endpoints = proc { |first, *middle, last| [first, middle, last] }
+    assert_equal [100, [], 10], endpoints.partial.call([100, 10])
+  end
+
+  def test_partial_bound_array_preserves_rest_and_trailing_destructuring
+    endpoints = proc { |first, *middle, last| [first, middle, last] }
+    specialized = endpoints.partial([100, 10])
+    assert_equal [100, [], 10], specialized.call
+    assert_equal [[100, 10], [], 25], specialized.call(25)
+    assert_equal [[100, 10], [25], 5], specialized.call(25, 5)
+    assert_equal [100, [], 10], specialized.call
+  end
+
+  def test_partial_nested_destructuring_matches_native_calls
+    endpoints = proc { |(first, second), *middle, last| [first, second, middle, last] }
+    specialized = endpoints.partial([100, 10])
+    [[], [25], [25, 5]].each do |remaining|
+      assert_equal endpoints.call([100, 10], *remaining), specialized.call(*remaining)
+    end
+  end
+
+  def test_partial_rest_and_trailing_positionals_preserve_real_keywords
+    endpoints = proc { |first, *middle, last, **options| [first, middle, last, options] }
+    assert_equal endpoints.call([100, 10]), endpoints.partial.call([100, 10])
+    expected = endpoints.call([100, 10], label: false)
+    assert_equal expected, endpoints.partial(label: false).call([100, 10], label: true)
+    assert_equal expected, endpoints.partial([100, 10], label: false).call(label: true)
+  end
+
+  def test_empty_keyword_hashes_are_normalized_to_positional_only_calls
+    endpoints = proc { |first, *middle, last| [first, middle, last] }
+    assert_equal [100, [], 10], endpoints.partial.call([100, 10], **{})
+    assert_equal [100, [], 10], endpoints.partial([100, 10]).call(**{})
+  end
+
+  def test_kwurry_modes_and_partial_composition_keep_native_destructuring
+    trailing = proc { |*prefix, last| [prefix, last] }
+    expected = trailing.call([100, 10])
+    assert_equal [[100], 10], expected
+    assert_equal expected, trailing.kwurry.call([100, 10])
+    assert_equal expected, trailing.kwurry(nil, []).call([100, 10]).call
+    assert_equal expected, trailing.partial([100, 10]).kwurry.call
+  end
+
+  def test_partial_preserves_strict_lambda_and_method_array_arguments
+    receiver = Object.new
+    def receiver.endpoints(first, last)
+      [first, last]
+    end
+    [->(first, last) { [first, last] }, receiver.method(:endpoints)].each do |endpoints|
+      specialized = endpoints.partial([100, 10])
+      assert_raises(ArgumentError) { specialized.call }
+      assert_equal [[100, 10], 25], specialized.call(25)
+      assert_raises(ArgumentError) { specialized.call(25, 5) }
+    end
+  end
+
+  def test_partial_preserves_explicit_keyword_rejection
+    positional_only = ->(value, **nil) { value }
+    specialized = positional_only.partial
+    assert_equal({amount: 10}, specialized.call({amount: 10}))
+    expected = assert_raises(ArgumentError) { positional_only.call(amount: 10) }
+    actual = assert_raises(ArgumentError) { specialized.call(amount: 10) }
+    assert_equal expected.message, actual.message
+  end
+
+  def test_partial_keeps_mutable_bound_values_shared_without_rebinding_branches
+    values = [100]
+    subtract = ->(values:, amount:) { [values.object_id, values.first - amount] }
+    root = subtract.partial(values: values)
+    subtract_ten = root.partial(amount: 10)
+    subtract_twenty = root.partial(amount: 20)
+    values[0] = 200
+    assert_equal [values.object_id, 190], subtract_ten.call(values: [500])
+    assert_equal [values.object_id, 180], subtract_twenty.call
+    refute values.frozen?
+  end
+
+  def test_partial_preserves_legacy_keyword_hash_forwarding
+    keywords = ->(required:, **extras) { [required, extras] }
+    legacy_hash = Hash.ruby2_keywords_hash({required: 10, extra: false})
+    expected = keywords.call(*[legacy_hash])
+    assert_equal expected, keywords.partial.call(*[legacy_hash])
+    assert_equal expected, keywords.partial(*[legacy_hash]).call(required: 99)
+  end
+
+  def test_fully_bound_policy_changes_do_not_execute_during_configuration
+    calls = 0
+    subtract = ->(from:, amount:) { calls += 1; from - amount }
+    ready = subtract.partial(amount: 10).kwurry(nil, []).call(from: 100).partial
+    automatic = ready.kwurry
+    deferred = automatic.kwurry(nil, [])
+    assert_equal 0, calls
+    assert_equal 90, automatic.call
+    assert_equal 90, deferred.call
+    assert_equal 2, calls
+  end
+
+  def test_positional_partial_forwards_only_the_executing_calls_block
+    subtract = proc { |first, *middle, last, &transform| transform.call(first - last) }
+    subtract_ten_from_100 = subtract.partial([100, 10]) { raise 'binding block ran' }
+    assert_equal 180, subtract_ten_from_100.call { |difference| difference * 2 }
+  end
+
   def test_partial_normal_calls_keep_ruby_positional_hash_conversion
     callable = ->(value) { value }
     assert_equal({value: 1}, callable.partial.call(value: 1))
