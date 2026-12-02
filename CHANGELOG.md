@@ -26,6 +26,7 @@ Notable changes to Kwurry are documented here.
 ### Tests
 
 - Cover configuration, deferred execution, branching, validation and isolated installation modes on Ruby 3.1–4.0.
+- Verify deferred defaults are evaluated on each execution and only the executing call's block is forwarded.
 - Add regression coverage for repeated bindings, optional and keyword-rest arguments, `false` and `nil` values, and unknown-keyword validation.
 
 [0.4.0]: https://github.com/devpuppy/kwurry/compare/27719295593c452ab2facd379ee06b2497baf2fe...master

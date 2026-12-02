@@ -35,7 +35,6 @@ module Kwurry
       args.length >= arity && (keys - kwargs.keys).empty?
     }
 
-    factory = nil
     factory = ->(applied_args, applied_kwargs) {
       ->(*args, **kwargs, &block) {
         all_args = applied_args + args

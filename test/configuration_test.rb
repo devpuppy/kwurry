@@ -48,6 +48,40 @@ class ConfigurationTest < Minitest::Test
     assert_instance_of Proc, calculate.kwurry(nil, []).(10)
   end
 
+  def test_deferred_defaults_are_evaluated_on_each_execution
+    default_evaluations = 0
+    executions = []
+    subtract = ->(from, amount = (default_evaluations += 1) * 10) {
+      executions << [from, amount]
+      from - amount
+    }
+    pending = subtract.kwurry(nil, [])
+    assert_raises(ArgumentError) { pending.call }
+    subtract_from_100 = pending.(100)
+    assert_equal 0, default_evaluations
+    assert_empty executions
+
+    assert_equal 90, subtract_from_100.call
+    assert_equal 80, subtract_from_100.call
+    assert_equal 95, subtract_from_100.(5).call
+    assert_equal 2, default_evaluations
+    assert_equal [[100, 10], [100, 20], [100, 5]], executions
+  end
+
+  def test_only_the_executing_calls_block_is_forwarded
+    subtract = ->(from, amount:, &transform) {
+      difference = from - amount
+      transform ? transform.call(difference) : difference
+    }
+    automatic = subtract.kwurry.call(100) { raise 'intermediate block ran' }
+    assert_equal '90', automatic.call(amount: 10) { |difference| difference.to_s }
+
+    deferred = subtract.kwurry(nil, []).call(100) { raise 'intermediate block ran' }
+    ready = deferred.call(amount: 10) { raise 'intermediate block ran' }
+    assert_equal 90, ready.call
+    assert_equal '90', ready.call { |difference| difference.to_s }
+  end
+
   def test_deferred_zero_argument_function_executes_only_on_empty_call
     calls = 0
     callable = ->(flag: false) { calls += 1; flag }
