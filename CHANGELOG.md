@@ -22,6 +22,7 @@ Notable changes to Kwurry are documented here.
 
 ### Fixed
 
+- Preserve native positional-only Proc destructuring in partial and curried calls, including rest and trailing parameters. Empty keyword hashes are normalized to omitted keywords.
 - Count required keywords as one arity group for ordinary Procs with mixed arguments.
 - Load the core from the global extension entry points and support Method refinements in isolation.
 
@@ -34,8 +35,10 @@ Notable changes to Kwurry are documented here.
 ### Tests
 
 - Exercise explicit partials, normal invocation errors/leniency, defaults, rest/keyword arguments, branching, composition and all installation modes independently.
+- Cover nested/trailing destructuring, empty keywords, strict lambda/Method calls, legacy keyword-hash forwarding, mutable captures and fully bound mode changes.
 
 - Cover configuration, deferred execution, branching, validation and isolated installation modes on Ruby 3.1–4.0.
+- Verify deferred defaults are evaluated on each execution and only the executing call's block is forwarded.
 - Add regression coverage for repeated bindings, optional and keyword-rest arguments, `false` and `nil` values, and unknown-keyword validation.
 
 [0.4.0]: https://github.com/devpuppy/kwurry/compare/27719295593c452ab2facd379ee06b2497baf2fe...master
