@@ -27,11 +27,17 @@ require 'kwurry/proc'
 Or, to use it more cautiously as a refinement:
 
 ```ruby
+require 'kwurry'
+
 class MyClass
   using Kwurry
   ...
 end
 ```
+
+Use `require 'kwurry/method'` to extend `Method` globally instead.
+The refinement supports both `Proc` and `Method` without global installation.
+Native Ruby `.curry` is unchanged.
 
 Now let's curry a kwargs lambda with `kwurry`:
 
@@ -62,6 +68,44 @@ Optional keywords are only bound when explicitly supplied; otherwise their
 defaults apply when the callable executes.
 
 This changes the previous last-binding-wins behavior.
+
+### Configurable currying and deferred invocation
+
+`kwurry(arity = nil, keywords = nil)` counts positional arguments separately
+from keywords. With no configuration it still invokes as soon as all original
+required arguments are bound; omitted optional arguments keep their defaults.
+
+```ruby
+calculate = ->(left, right, offset = 0, operation: nil, round: false) {
+  result = left.public_send(operation || :+, right) + offset
+  round ? result.round : result
+}
+
+choose_operation = calculate.kwurry(2, [:operation]).(10, 20)
+choose_operation.(operation: :-) # => -10
+
+# Promote the optional offset into the positional invocation threshold.
+include_offset = calculate.kwurry(3).(10, 20)
+include_offset.(5) # => 35
+
+# An explicit empty keyword list selects deferred invocation.
+subtract_twenty_from_ten = calculate.kwurry(nil, []).(10, 20).(operation: :-)
+subtract_twenty_from_ten.call # => -10
+```
+
+In deferred mode every nonempty call returns another callable, even when ready.
+Only an empty `.call` or `.()` executes. Premature execution raises `ArgumentError`;
+unknown keywords and excess positional arguments also fail before execution.
+Branches can be reused, and the first keyword binding still wins. A block supplied
+on the executing call is forwarded; intermediate blocks are not accumulated.
+
+`nil` infers the positional minimum. An explicit threshold must be an Integer
+between the original minimum and finite maximum, or at least the minimum when
+there is a positional rest parameter. Negative/sentinel arities are unsupported.
+A nonempty Array of Symbols supplements the original required keywords; it never
+replaces them. Names must be declared unless the callable accepts `**options`.
+Repeated names are harmless, and explicit `nil`/`false` values count as bindings.
+An omitted or `nil` keyword list is automatic; `[]` is deliberately different.
 
 ## Development
 

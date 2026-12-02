@@ -1,61 +1,63 @@
 require "kwurry/version"
 
 module Kwurry
-  def kwurry
-    # index parameter names by type
-    ki = parameters.reduce(Hash.new { |h, k| h[k] = [] }) { |h, (type, name)| h[type] << name; h }
-    # Non-lambda Proc#parameters marks positional arguments as optional, even
-    # when they have no defaults. Proc#arity captures the minimum instead.
-    required_positionals = if lambda?
-      ki[:req].length
-    else
-      positional_arity = arity >= 0 ? arity : -arity - 1
-      [positional_arity - ki[:keyreq].length, 0].max
-    end
-    maximum_positionals = ki[:rest].any? ? nil : ki[:req].length + ki[:opt].length
-    keyreqs = ki[:keyreq]
-    keyopts = ki[:key]
-    keyrest = ki[:keyrest].any?
+  def kwurry(arity = nil, keywords = nil)
+    signature = parameters
+    required_keys = signature.select { |type, _| type == :keyreq }.map(&:last)
+    allowed_keys = signature.select { |type, _| [:keyreq, :key].include?(type) }.map(&:last)
+    keyrest = signature.any? { |type, _| type == :keyrest }
+    rest = signature.any? { |type, _| type == :rest }
+    # Proc#parameters loses the distinction between required/default positionals.
+    # Native arity retains the minimum; required keywords count as ONE group.
+    minimum = self.arity < 0 ? -self.arity - 1 : self.arity
+    minimum -= 1 unless required_keys.empty?
+    maximum = rest ? nil : signature.count { |type, _| [:req, :opt].include?(type) }
 
-    # accepts positional arguments and keyword names of all passed arguments
-    # raises error if invalid keyword names supplied
-    # returns true if all required positional and keyword arguments supplied
-    # returns false otherwise (indicates partially-applied lambda should be returned)
-    apply = ->(args, keys) {
-      if maximum_positionals && args.length > maximum_positionals
-        raise ArgumentError.new("wrong number of arguments (given #{args.length}, expected #{required_positionals}..#{maximum_positionals})")
+    arity = minimum if arity.nil?
+    raise TypeError, "arity must be an Integer or nil" unless arity.is_a?(Integer)
+    if arity < minimum || (maximum && arity > maximum)
+      raise ArgumentError, "arity is outside the positional range"
+    end
+    unless keywords.nil? || (keywords.is_a?(Array) && keywords.all? { |key| key.is_a?(Symbol) })
+      raise TypeError, "keywords must be an Array of Symbols or nil"
+    end
+    invalid = (keywords || []) - allowed_keys
+    raise ArgumentError, "unknown keywords: #{invalid.inspect}" if !keyrest && !invalid.empty?
+    deferred = keywords == []
+    keys = (required_keys + (keywords || [])).uniq.freeze
+
+    validate = ->(args, kwargs) {
+      if maximum && args.length > maximum
+        raise ArgumentError, "too many positional arguments (given #{args.length}, maximum #{maximum})"
       end
-      if !keyrest
-        invalid_keys = (keys - (keyreqs + keyopts))
-        raise ArgumentError.new("unknown keyword: #{invalid_keys}") if invalid_keys.any?
-      end
-      args.length >= required_positionals && (keyreqs - keys).empty?
+      invalid = kwargs.keys - allowed_keys
+      raise ArgumentError, "unknown keywords: #{invalid.inspect}" if !keyrest && !invalid.empty?
+      args.length >= arity && (keys - kwargs.keys).empty?
     }
 
-    # accepts any previously passed positional and keyword arguments
-    # returns a lambda that accepts positional and keyword arguments which ...
-    # * returns result of original lambda if should apply
-    # * otherwise invokes factory to return partially-applied curried lambda
-    factory = ->(*applied_args, **applied_kwargs) {
-      ->(*args, **kw) {
+    factory = ->(applied_args, applied_kwargs) {
+      ->(*args, **kwargs, &block) {
         all_args = applied_args + args
-        # Partial application specializes the callable: the first binding wins.
-        kwargs = kw.merge(applied_kwargs)
-        return self.(*all_args, **kwargs) if apply.(all_args, kwargs.keys)
-        factory.(*all_args, **kwargs)
+        all_kwargs = kwargs.merge(applied_kwargs) # First binding wins, including nil/false.
+        ready = validate.(all_args, all_kwargs)
+        if deferred && args.empty? && kwargs.empty?
+          raise ArgumentError, "configured arguments are not yet bound" unless ready
+          self.call(*all_args, **all_kwargs, &block)
+        elsif !deferred && ready
+          self.call(*all_args, **all_kwargs, &block)
+        else
+          factory.(all_args, all_kwargs)
+        end
       }
     }
-
-    # factory and apply are defined in this closure so they can access
-    # required_positionals, maximum_positionals, keyreqs, keyopts, keyrest
-    # as well as self (original lambda) to eventually invoke it
-
-    # invoke factory (with no args) to curry the lambda initially
-    # return the curried lambda it returns
-    factory.()
+    factory.([], {})
   end
 
   refine Proc do
+    define_method :kwurry, Kwurry.instance_method(:kwurry)
+  end
+
+  refine Method do
     define_method :kwurry, Kwurry.instance_method(:kwurry)
   end
 end
