@@ -58,7 +58,7 @@ module Kwurry
       positions = positional
       leading = positions.take_while { |type, _| type == :req }.length
       post_required = positions.drop(leading).any? { |type, _| type == :req }
-      proc_defaults = !strict && minimum < positions.count { |type, _| type != :rest }
+      proc_defaults = !strict && minimum > 0 && minimum < positions.count { |type, _| type != :rest }
       before_rest = positions.take_while { |type, _| type != :rest }.length
       proc_post = !strict && rest && positions.length > before_rest + 1 && args.length > before_rest
       ambiguous = !args.empty? && (maximum.nil? || args.length < maximum) &&
