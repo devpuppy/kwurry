@@ -55,7 +55,7 @@ module Kwurry
       # With post-required or lenient Proc defaults, a prefix's assignment to
       # formal names can change when more arguments arrive. Do not invent names
       # or a fixed signature for that variable positional tail.
-      positions = declared.select { |type, _| [:req, :opt, :rest].include?(type) }
+      positions = positional
       leading = positions.take_while { |type, _| type == :req }.length
       post_required = positions.drop(leading).any? { |type, _| type == :req }
       proc_defaults = !strict && minimum < positions.count { |type, _| type != :rest }
