@@ -18,6 +18,49 @@ Or install it yourself as:
 
     $ gem install kwurry
 
+## Upgrading to 0.4.0
+
+**Breaking change: the first keyword binding now wins.** Earlier versions let a
+later call replace an already-bound keyword. In 0.4.0, later bindings of that
+keyword are silently ignored, including optional keywords and keys accepted by
+`**options`. Explicit `nil` and `false` values are bindings too.
+
+```ruby
+subtract = ->(from:, amount:) { from - amount }
+subtract_ten = subtract.kwurry.(amount: 10)
+
+subtract_ten.(from: 50, amount: 20)
+# Earlier versions: 30
+# 0.4.0:           40
+```
+
+If your code relied on overriding a bound keyword, create a new specialization
+from the original callable with the desired value:
+
+```ruby
+subtract_twenty = subtract.kwurry.(amount: 20)
+subtract_twenty.(from: 50) # => 30
+```
+
+**New: explicit partial application.** Procs and Methods now support
+`.partial(*args, **kwargs)`. It always returns a Proc without executing the
+original, even when all arguments are bound. Call the returned Proc to execute,
+or use `.partial` again to bind more arguments. The same first-binding-wins rule
+applies.
+
+```ruby
+ready = subtract.partial(from: 50, amount: 10) # Returns a Proc.
+ready.call                                   # => 40
+
+subtract.kwurry.(from: 50, amount: 10)         # => 40 immediately
+```
+
+Use `.partial` when you want to bind now and execute on a normal call later.
+Keep using `.kwurry` to accumulate arguments until its invocation threshold is
+met. See [Explicit partial application](#explicit-partial-application) and
+[Configurable currying and deferred invocation](#configurable-currying-and-deferred-invocation)
+for the full behavior.
+
 ## Usage
 
 ```ruby
