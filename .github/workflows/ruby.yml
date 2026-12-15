@@ -12,12 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 4.1 is a pinned preview, not a claim of stable-version support.
-        ruby: ['3.1', '3.2', '3.3', '3.4', '4.0', '4.1.0-preview1']
+        # Stable 4.1 is expected on 2026-12-25; setup may fail until available.
+        ruby: ['3.1', '3.2', '3.3', '3.4', '4.0', '4.1.0']
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      - name: Require stable Ruby 4.1
+        if: matrix.ruby == '4.1.0'
+        run: ruby -e 'abort "Stable Ruby 4.1.0 is required" unless RUBY_VERSION == "4.1.0" && !RUBY_DESCRIPTION.match?(/preview|rc|dev/)'
       - run: bundle exec rake test
