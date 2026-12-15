@@ -2,7 +2,7 @@
 
 Notable changes to Kwurry are documented here.
 
-## [0.4.0] - Unreleased
+## [0.4.0] - 2026-12-15
 
 ### Added
 
@@ -43,4 +43,4 @@ Notable changes to Kwurry are documented here.
 - Verify deferred defaults are evaluated on each execution and only the executing call's block is forwarded.
 - Add regression coverage for repeated bindings, optional and keyword-rest arguments, `false` and `nil` values, and unknown-keyword validation.
 
-[0.4.0]: https://github.com/devpuppy/kwurry/compare/27719295593c452ab2facd379ee06b2497baf2fe...master
+[0.4.0]: https://github.com/devpuppy/kwurry/compare/27719295593c452ab2facd379ee06b2497baf2fe...v0.4.0
