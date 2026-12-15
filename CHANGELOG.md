@@ -28,6 +28,8 @@ Notable changes to Kwurry are documented here.
 
 ### Documentation
 
+- Add a 0.4.0 migration guide with before/after keyword binding behavior, guidance for replacing bindings, and the new `.partial` API.
+
 - Explain positional-tail ambiguity, opaque C Method signatures, wrapper/VM reflection limits, accepted duplicate bound keywords, and target signature versus configured currying readiness.
 
 - Use subtraction examples to demonstrate order-independent keyword partial application and permanent specialization.
