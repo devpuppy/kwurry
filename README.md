@@ -173,6 +173,35 @@ subtract_ten.kwurry.(from: 100) # => 90
 subtract_ten.kwurry(nil, []).(from: 100).call # => 90
 ```
 
+#### Choosing between `.partial` and `.kwurry`
+
+**`.partial` separates binding from execution; `.kwurry` combines them.**
+
+- `.partial`: bind arguments and return a callable. A normal `.call` executes
+  it; use `.partial` again to bind more arguments without executing.
+- `.kwurry`: accumulate arguments until ready, then execute. In automatic mode,
+  each call either returns another callable or produces the result.
+
+```ruby
+subtract = ->(from:, amount:) { from - amount }
+
+partial = subtract.partial(amount: 10)
+partial.partial(from: 50) # => another Proc
+partial.call(from: 50)    # => 40
+
+curried = subtract.kwurry.(amount: 10)
+curried.call(from: 50)    # => 40, because it is now ready
+```
+
+When required arguments are missing, a normal call to a partial attempts
+execution and follows Ruby's usual argument rules. For this lambda,
+`partial.call` raises `ArgumentError`; `curried.call` returns another callable
+and keeps waiting. Both preserve the first value bound to each keyword.
+
+Deferred `.kwurry(nil, [])` is an explicit alternative: nonempty calls keep
+binding, and an empty call executes once ready. See
+[Configurable currying and deferred invocation](#configurable-currying-and-deferred-invocation).
+
 Positionals append in order; keyword bindings can arrive independently. Defaults
 are evaluated by the original only at invocation. Lambdas and Methods retain
 strict calls; ordinary Procs retain leniency and native array destructuring.
