@@ -2,6 +2,18 @@
 
 Notable changes to Kwurry are documented here.
 
+## [0.4.1] - 2026-12-31
+
+### Added
+
+- Verified stable Ruby 4.1.0 CI coverage alongside Ruby 3.1–4.0, with a guard rejecting prerelease runtimes.
+- Regression tests for data/options APIs and signature-driven keyword acceptance.
+- Installed-gem smoke checks in every CI matrix job.
+
+### Documentation
+
+- Update development guidance for stable Ruby 4.1 and manual publishing.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added
@@ -44,3 +56,5 @@ Notable changes to Kwurry are documented here.
 - Add regression coverage for repeated bindings, optional and keyword-rest arguments, `false` and `nil` values, and unknown-keyword validation.
 
 [0.4.0]: https://github.com/devpuppy/kwurry/compare/27719295593c452ab2facd379ee06b2497baf2fe...v0.4.0
+
+[0.4.1]: https://github.com/devpuppy/kwurry/compare/v0.4.0...v0.4.1

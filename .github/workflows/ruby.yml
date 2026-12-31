@@ -12,12 +12,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 4.1 is a pinned preview, not a claim of stable-version support.
-        ruby: ['3.1', '3.2', '3.3', '3.4', '4.0', '4.1.0-preview1']
+        # Include stable Ruby 4.1 alongside the supported older runtimes.
+        ruby: ['3.1', '3.2', '3.3', '3.4', '4.0', '4.1.0']
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      - name: Require stable Ruby 4.1
+        if: matrix.ruby == '4.1.0'
+        run: ruby -e 'abort "Stable Ruby 4.1.0 is required" unless RUBY_VERSION == "4.1.0" && !RUBY_DESCRIPTION.match?(/preview|rc|dev/)'
       - run: bundle exec rake test
+      - name: Build and verify installed gem
+        run: |
+          gem build kwurry.gemspec --output pkg.gem
+          gem install --local pkg.gem --no-document
+          cd "${RUNNER_TEMP}"
+          ruby "${GITHUB_WORKSPACE}/test/package_smoke.rb"
