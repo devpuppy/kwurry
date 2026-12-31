@@ -292,7 +292,25 @@ Introspection has deliberate boundaries:
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. CI runs the full suite on stable Ruby 3.1, 3.2, 3.3, 3.4, 4.0 and 4.1 (pinned to 4.1.0). The Ruby 4.1 job rejects preview, release-candidate and development builds. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and tags, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+To install this gem onto your local machine, run `bundle exec rake install`.
+
+For a manual release, finalize the version in `lib/kwurry/version.rb` and the
+changelog, then run:
+
+```sh
+bundle install
+bundle exec rake test
+gem build kwurry.gemspec --output kwurry-0.4.1.gem
+gem install --local kwurry-0.4.1.gem --no-document
+(cd / && ruby /absolute/path/to/kwurry/test/package_smoke.rb)
+```
+
+After reviewing the package, publish it explicitly with
+`gem push kwurry-0.4.1.gem`, then create and push the matching `v0.4.1` tag at the
+commit used for the build. Do not move an existing release tag. Commits and tags
+do not publish a gem automatically. `bundle exec rake release` also publishes
+the gem and pushes tags; use the explicit steps above for manual control.
+
 
 ## Contributing
 
